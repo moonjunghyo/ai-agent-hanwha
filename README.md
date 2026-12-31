@@ -10,6 +10,14 @@ FastAPI 서버와 Streamlit 화면으로 나뉘어 있고, 답변 품질은 평�
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langchain&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
+## 이런 요청을 처리합니다
+
+| 직원의 말 | 도우미가 하는 일 |
+|---|---|
+| "연차는 며칠 전에 신청해야 해?" | 취업규칙을 검색해 근거 조항과 함께 답합니다 |
+| "내 연차 며칠 남았어?" | 본인의 올해 부여·사용·남은 일수를 조회합니다 |
+| "다음 주 금요일에 연차 하루 신청해 줘" | 신청 내용을 보여 주고, 직원이 승인하면 처리합니다 |
+
 ## 주요 기능
 
 - **근거를 보여 주는 규정 검색**: 취업규칙을 조항 단위로 나눠 검색하고, 답변에 쓴 조항과 검색된 원문을 함께 보여 줍니다.
@@ -40,6 +48,14 @@ flowchart LR
 
 에이전트 그래프는 `요약 → 모델 판단 → 도구 실행 또는 승인 대기 → 답변` 순서로 돕니다.
 
+## 설계에서 신경 쓴 점
+
+- **직원 번호는 LLM이 정하지 않습니다.** 조회·신청 도구는 서버가 요청의 직원 번호에 묶어서 만들기 때문에, 모델이 인자로 다른 직원을 지정할 수 없습니다. 대화방 번호에도 직원 번호를 붙입니다.
+- **쓰기 작업은 멈추고 묻습니다.** 연차 신청·취소는 LangGraph `interrupt`로 실행을 멈추고, 직원의 결정을 받은 뒤 이어서 실행합니다.
+- **규칙은 코드로도 검사합니다.** 신청 도구가 3일 전 신청, 주말, 남은 연차를 직접 확인합니다. 조회는 읽기 전용 연결을 씁니다.
+- **헛도는 에이전트를 끊습니다.** 같은 도구를 같은 인자로 되풀이하면 답변 단계로 넘기고, 전체 단계 수에도 상한이 있습니다.
+- **평가가 실제 데이터를 바꾸지 않습니다.** 에이전트 평가는 인사 DB의 복사본으로 돌립니다.
+
 ## 기술 스택
 
 | 영역 | 사용 기술 |
@@ -55,8 +71,8 @@ flowchart LR
 Python 3.13 이상과 [uv](https://docs.astral.sh/uv/), OpenAI API 키가 필요합니다.
 
 ```bash
-git clone <저장소 주소>
-cd <폴더 이름>
+git clone https://github.com/moonjunghyo/ai-agent-hanwha.git
+cd ai-agent-hanwha
 uv sync
 
 cp .env.example .env                        # Windows: copy .env.example .env
@@ -145,7 +161,7 @@ uv run python -m app.mcp_server --http   # http://127.0.0.1:8001/mcp
 | 버전 | 문항 수 | 도구 선택 | 규칙 통과 | 둘 다 통과 | 문항당 |
 |---|---|---|---|---|---|
 | `create_agent` | 12 | 97% | 94% | 92% | 6.6초 |
-| LangGraph + 기억 + 승인 | 17 | 92% | 100% | 92% | 4.7초 |
+| LangGraph + 기억 + 승인 | 17 | 94% | 100% | 94% | 4.7초 |
 
 승인이 필요한 문항은 모든 회차에서 100% 통과했습니다. 두 버전은 문항 수가 달라 직접 비교하기 어렵습니다.
 
@@ -180,6 +196,7 @@ evals/               평가셋과 채점 코드
 tests/               pytest 테스트
 ui.py                Streamlit 화면
 step01/ ~ step06/    단계별 학습 코드
+복습용/              학습 정리 노트
 ```
 
 ## 개발 과정
